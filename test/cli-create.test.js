@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { main } from '../src/index.js';
+import { main } from '../skills/agent-team/scripts/index.js';
 
 test('create persists a staged plan without starting member processes', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'codex-agent-team-create-'));

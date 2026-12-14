@@ -1,8 +1,17 @@
 {
   "name": "codex-agent-team",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Local-first multi-agent orchestration for Codex CLI.",
+  "description": "A standalone Codex skill and plugin for native and CLI agent teams.",
+  "files": [
+    "skills/agent-team/",
+    "src/cli.js",
+    ".codex-plugin/plugin.json",
+    ".agents/plugins/marketplace.json",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md"
+  ],
   "license": "MIT",
   "keywords": [
     "codex",

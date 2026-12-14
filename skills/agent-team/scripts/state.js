@@ -18,8 +18,25 @@ function nonEmpty(value, label) {
   return value.trim();
 }
 
-export function createDefaultPlan(goal) {
+export function createDefaultPlan(goal, template = 'engineering') {
   const cleanGoal = nonEmpty(goal, 'goal');
+  if (template === 'research') {
+    return {
+      members: [
+        { name: 'researcher', role: 'Collect primary sources and report findings.' },
+        { name: 'fact-checker', role: 'Independently verify sources and flag disagreements.' },
+        { name: 'analyst', role: 'Synthesize the findings and state limitations.' },
+      ],
+      tasks: [
+        { id: 'research', subject: 'Gather primary sources', description: cleanGoal, assignee: 'researcher',
+          dependencies: [], acceptance: ['Report the findings with sources.'], verify: ['Check source dates and units.'] },
+        { id: 'fact-check', subject: 'Verify key facts independently', description: cleanGoal, assignee: 'fact-checker',
+          dependencies: [], acceptance: ['Report disagreements and uncertainties.'], verify: ['Check primary sources.'] },
+        { id: 'synthesize', subject: 'Compare and synthesize findings', description: cleanGoal, assignee: 'analyst',
+          dependencies: ['research', 'fact-check'], acceptance: ['Deliver one source-backed answer.'], verify: ['Reconcile both reports.'] },
+      ],
+    };
+  }
   return {
     members: [
       { name: 'researcher', role: 'Inspect the repository and identify an implementation path.' },
@@ -47,6 +64,7 @@ export function createDefaultPlan(goal) {
       },
       {
         id: 'review',
+        kind: 'review',
         subject: 'Review and verify the implementation',
         description: cleanGoal,
         assignee: 'reviewer',
@@ -58,7 +76,7 @@ export function createDefaultPlan(goal) {
   };
 }
 
-export function validatePlan(plan) {
+export function validatePlan(plan, retired = []) {
   if (!plan || !Array.isArray(plan.members) || plan.members.length === 0) {
     throw new Error('plan.members must contain at least one member');
   }
@@ -69,6 +87,11 @@ export function validatePlan(plan) {
   const members = new Set();
   for (const member of plan.members) {
     const name = nonEmpty(member?.name, 'member.name');
+    if (member.name !== name || ['captain', 'all'].includes(name)) throw new Error('invalid or reserved member name: ' + name);
+    if (member.role !== undefined && typeof member.role !== 'string') throw new Error('member.role must be a string');
+    for (const key of ['model', 'profile']) {
+      if (member[key] !== undefined) nonEmpty(member[key], 'member.' + key);
+    }
     if (members.has(name)) throw new Error(`duplicate member name: ${name}`);
     members.add(name);
   }
@@ -76,11 +99,26 @@ export function validatePlan(plan) {
   const tasks = new Map();
   for (const task of plan.tasks) {
     const id = nonEmpty(task?.id, 'task.id');
+    if (task.id !== id || typeof task.assignee !== 'string' || task.assignee !== task.assignee.trim()) {
+      throw new Error('task id and assignee must not have surrounding whitespace');
+    }
     if (tasks.has(id)) throw new Error(`duplicate task id: ${id}`);
+    nonEmpty(task.subject, `task ${id}.subject`);
     const assignee = nonEmpty(task?.assignee, `task ${id}.assignee`);
-    if (!members.has(assignee)) throw new Error(`task ${id} has unknown assignee: ${assignee}`);
+    const historicalOwner = retired.includes(assignee) && ['completed', 'cancelled'].includes(task.status);
+    if (!members.has(assignee) && !historicalOwner) throw new Error(`task ${id} has unknown assignee: ${assignee}`);
+    if (task.kind !== undefined && !['work', 'review'].includes(task.kind)) throw new Error('task.kind must be work or review');
     const dependencies = task.dependencies ?? [];
     if (!Array.isArray(dependencies)) throw new Error(`task ${id}.dependencies must be an array`);
+    if (task.description !== undefined && typeof task.description !== 'string') throw new Error('task.description must be a string');
+    for (const key of ['acceptance', 'verify']) {
+      if (task[key] !== undefined && (!Array.isArray(task[key]) || task[key].some((entry) => typeof entry !== 'string'))) {
+        throw new Error('task.' + key + ' must be an array of strings');
+      }
+    }
+    if (task.kind === 'review' && (!task.acceptance?.length || task.acceptance.some((text) => !text.trim()))) {
+      throw new Error('review tasks require acceptance criteria');
+    }
     tasks.set(id, { ...task, id, assignee, dependencies });
   }
 
@@ -104,6 +142,36 @@ export function validatePlan(plan) {
   return true;
 }
 
+export function createTaskState(task, now = timestamp()) {
+  return {
+    id: task.id,
+    kind: task.kind ?? 'work',
+    subject: task.subject.trim(),
+    description: task.description ?? '',
+    assignee: task.assignee,
+    dependencies: [...(task.dependencies ?? [])],
+    acceptance: [...(task.acceptance ?? [])],
+    verify: [...(task.verify ?? [])],
+    status: 'pending',
+    attempt: 0,
+    attemptId: null,
+    output: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function createMemberState(member, status = 'staged') {
+  return {
+    id: member.name,
+    name: member.name,
+    role: member.role ?? '',
+    ...(member.model === undefined ? {} : { model: member.model.trim() }),
+    ...(member.profile === undefined ? {} : { profile: member.profile.trim() }),
+    status, currentTaskId: null, pid: null, runId: null,
+  };
+}
+
 export function createTeamState(goal, plan = createDefaultPlan(goal)) {
   const cleanGoal = nonEmpty(goal, 'goal');
   validatePlan(plan);
@@ -115,30 +183,8 @@ export function createTeamState(goal, plan = createDefaultPlan(goal)) {
     phase: 'staged',
     createdAt: now,
     updatedAt: now,
-    members: plan.members.map((member) => ({
-      id: member.name,
-      name: member.name,
-      role: member.role ?? '',
-      status: 'staged',
-      currentTaskId: null,
-      pid: null,
-      runId: null,
-    })),
-    tasks: plan.tasks.map((task) => ({
-      id: task.id,
-      subject: nonEmpty(task.subject, `task ${task.id}.subject`),
-      description: task.description ?? '',
-      assignee: task.assignee,
-      dependencies: [...(task.dependencies ?? [])],
-      acceptance: [...(task.acceptance ?? [])],
-      verify: [...(task.verify ?? [])],
-      status: 'pending',
-      attempt: 0,
-      attemptId: null,
-      output: null,
-      createdAt: now,
-      updatedAt: now,
-    })),
+    members: plan.members.map((member) => createMemberState(member)),
+    tasks: plan.tasks.map((task) => createTaskState(task, now)),
   };
 }
 
@@ -146,10 +192,12 @@ export function findReadyTasks(state) {
   if (state.phase !== 'running') return [];
   const byId = new Map(state.tasks.map((task) => [task.id, task]));
   const members = new Map(state.members.map((member) => [member.name, member]));
+  const occupied = new Set(state.tasks.filter((task) => ['claimed', 'in_progress'].includes(task.status)).map((task) => task.assignee));
+  if (occupied.size >= (state.maxWorkers ?? Infinity)) return [];
   return state.tasks.filter((task) => {
     if (task.status !== 'pending') return false;
     const member = members.get(task.assignee);
-    if (!member || !['idle', 'staged'].includes(member.status)) return false;
+    if (!member || occupied.has(task.assignee) || !['idle', 'staged', 'failed'].includes(member.status)) return false;
     return task.dependencies.every((dependency) => byId.get(dependency)?.status === 'completed');
   });
 }
@@ -202,6 +250,6 @@ export async function saveTeam(root, state) {
 export async function loadTeam(root) {
   const state = JSON.parse(await readFile(join(root, 'team.json'), 'utf8'));
   if (state.schemaVersion !== SCHEMA_VERSION) throw new Error(`unsupported team schema: ${state.schemaVersion}`);
-  validatePlan({ members: state.members, tasks: state.tasks });
+  validatePlan(state, state.retired);
   return state;
 }

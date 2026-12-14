@@ -3,9 +3,11 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadTeam, teamRoot } from './state.js';
+import { findReadyTasks, loadTeam, teamRoot } from './state.js';
+import { readInbox, teamIdPattern } from './coordination.js';
 
 const dashboardHtmlPath = fileURLToPath(new URL('./dashboard.html', import.meta.url));
+const dashboardScriptPath = fileURLToPath(new URL('./dashboard-client.js', import.meta.url));
 
 export function openDashboardInBrowser(url, platform = process.platform) {
   const command = platform === 'win32'
@@ -37,24 +39,30 @@ function projectTeam(state) {
     id: state.id,
     goal: state.goal,
     phase: state.phase,
+    backend: state.backend ?? 'cli',
     updatedAt: state.updatedAt,
-    members: state.members.map(({ name, role, status, currentTaskId, runId }) => ({
-      name, role, status, currentTaskId, runId,
+    ready: findReadyTasks(state).map(({ id }) => id),
+    members: state.members.map(({ name, role, status, currentTaskId, model, profile }) => ({
+      name, role, status, currentTaskId, model, profile,
     })),
-    tasks: state.tasks.map(({ id, subject, description, assignee, dependencies, status, output, updatedAt }) => ({
-      id, subject, description, assignee, dependencies, status, output, updatedAt,
+    tasks: state.tasks.map(({ id, kind, subject, description, assignee, dependencies, status, output, updatedAt, acceptance, verify }) => ({
+      id, kind, subject, description, assignee, dependencies, status, output, updatedAt, acceptance, verify,
     })),
     failures: state.failures ?? [],
   };
 }
 
-export async function startDashboardServer({ workspace, teamId, browserOpener = openDashboardInBrowser }) {
-  if (typeof teamId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(teamId)) {
+export async function startDashboardServer({ workspace, teamId, teamDir, browserOpener = openDashboardInBrowser }) {
+  if (teamDir === undefined && (typeof teamId !== 'string' || !teamIdPattern.test(teamId))) {
     throw new Error('Invalid team id');
   }
-  const html = await readFile(dashboardHtmlPath, 'utf8');
-  const teamDir = join(teamRoot(workspace), 'teams', teamId);
+  const [html, script] = await Promise.all([readFile(dashboardHtmlPath), readFile(dashboardScriptPath)]);
+  teamDir ??= join(teamRoot(workspace), 'teams', teamId);
   const server = createServer(async (request, response) => {
+    if (request.headers.host !== '127.0.0.1:' + server.address().port) {
+      sendJson(response, 403, { error: 'Local dashboard address required' });
+      return;
+    }
     if (request.method !== 'GET') {
       response.writeHead(405, { Allow: 'GET' });
       response.end('Method not allowed');
@@ -63,7 +71,7 @@ export async function startDashboardServer({ workspace, teamId, browserOpener = 
     if (request.url === '/api/status') {
       try {
         const team = projectTeam(await loadTeam(teamDir));
-        sendJson(response, 200, { team });
+        sendJson(response, 200, { team, messages: (await readInbox(teamDir, 'captain')).slice(-30) });
       } catch (error) {
         if (error.code === 'ENOENT') sendJson(response, 404, { error: 'Team state not found' });
         else sendJson(response, 500, { error: 'Unable to read team state' });
@@ -74,11 +82,16 @@ export async function startDashboardServer({ workspace, teamId, browserOpener = 
       response.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',
-        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:",
+        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
         'X-Content-Type-Options': 'nosniff',
         'Referrer-Policy': 'no-referrer',
       });
       response.end(html);
+      return;
+    }
+    if (request.url === '/dashboard-client.js') {
+      response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+      response.end(script);
       return;
     }
     response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -114,4 +127,23 @@ export async function startDashboardServer({ workspace, teamId, browserOpener = 
       });
     },
   };
+}
+
+export async function watchDashboard(teamDir) {
+  await loadTeam(teamDir);
+  const dashboard = await startDashboardServer({ teamDir });
+  console.log('Agent Team dashboard: ' + dashboard.url);
+  if (dashboard.browserError) console.error(dashboard.browserError);
+  console.log('Press Ctrl+C to close the dashboard.');
+  const stop = new AbortController();
+  const interrupt = () => stop.abort();
+  process.once('SIGINT', interrupt);
+  process.once('SIGTERM', interrupt);
+  try {
+    await new Promise((resolve) => stop.signal.addEventListener('abort', resolve, { once: true }));
+  } finally {
+    process.off('SIGINT', interrupt);
+    process.off('SIGTERM', interrupt);
+    await dashboard.close({ finalRefreshGraceMs: 0 });
+  }
 }

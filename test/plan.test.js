@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validatePlan } from '../src/state.js';
+import { validatePlan } from '../skills/agent-team/scripts/state.js';
 
 test('validatePlan rejects a dependency cycle', () => {
   const plan = {

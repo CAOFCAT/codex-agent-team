@@ -10,7 +10,7 @@ import {
   transitionTask,
   validatePlan,
   saveTeam,
-} from '../src/state.js';
+} from '../skills/agent-team/scripts/state.js';
 
 test('default plan creates a dependency chain without cycles', () => {
   const plan = createDefaultPlan('Implement login');

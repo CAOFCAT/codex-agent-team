@@ -9,7 +9,7 @@ const enabled = process.env.RUN_CODEX_INTEGRATION_TESTS === '1';
 
 function run(args, workspace) {
   return new Promise((resolveResult, reject) => {
-    const child = spawn(process.execPath, [fileURLToPath(new URL('../src/cli.js', import.meta.url)), ...args], {
+    const child = spawn(process.execPath, [fileURLToPath(new URL('../skills/agent-team/scripts/cli.js', import.meta.url)), ...args], {
       cwd: workspace,
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTeamState, saveTeam, teamRoot } from '../src/state.js';
-import { startDashboardServer } from '../src/dashboard.js';
+import { createTeamState, saveTeam, teamRoot } from '../skills/agent-team/scripts/state.js';
+import { startDashboardServer } from '../skills/agent-team/scripts/dashboard.js';
 
 async function createWorkspace() {
   const workspace = await mkdtemp(join(tmpdir(), 'codex-agent-team-dashboard-'));
@@ -37,7 +37,12 @@ test('dashboard serves its UI and a read-only snapshot for the selected team', a
     const html = await page.text();
     assert.match(html, /任务依赖/);
     assert.match(html, /队长收件箱/);
-    assert.match(html, /api\/status/);
+    assert.match(html, /src="\/dashboard-client\.js"/);
+    assert.match(html, /id="edges"/);
+    const script = await fetch(new URL('/dashboard-client.js', dashboard.url));
+    assert.equal(script.status, 200);
+    assert.match(script.headers.get('content-type'), /text\/javascript/);
+    assert.match(await script.text(), /createElementNS/);
 
     const response = await fetch(new URL('/api/status', dashboard.url));
     assert.equal(response.status, 200);
@@ -46,6 +51,8 @@ test('dashboard serves its UI and a read-only snapshot for the selected team', a
     assert.equal(status.team.goal, 'Render live progress');
     assert.equal(status.team.tasks[0].subject, 'Research pricing');
     assert.equal(status.team.members[0].name, 'researcher');
+    assert.deepEqual(status.team.ready, []);
+    assert.deepEqual(status.messages, []);
   } finally {
     await dashboard.close();
     await rm(workspace, { recursive: true, force: true });

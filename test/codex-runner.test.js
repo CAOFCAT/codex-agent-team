@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCodexExecArgs, buildMemberPrompt, parseMemberResult } from '../src/codex-runner.js';
+import { buildCodexExecArgs, buildMemberPrompt, parseMemberResult } from '../skills/agent-team/scripts/codex-runner.js';
 
 test('Codex member arguments preserve the approval sandbox and workspace', () => {
   assert.deepEqual(buildCodexExecArgs('C:\\repo', 'C:\\runs\\result.txt', 'C:\\runs\\result.schema.json'), [

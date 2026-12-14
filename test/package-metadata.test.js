@@ -20,6 +20,8 @@ test('GitHub marketplace points to this standalone plugin and versions agree', a
   assert.equal(marketplace.plugins[0].name, plugin.name);
   assert.equal(packageJson.name, plugin.name);
   assert.equal(packageJson.version, plugin.version);
+  const standalone = JSON.parse(await readFile(join(root, 'skills', 'agent-team', 'scripts', 'package.json'), 'utf8'));
+  assert.equal(standalone.version, packageJson.version);
   assert.equal(plugin.license, 'MIT');
   assert.match(license, /MIT License/);
   assert.match(gitignore, /^\.codex-team\/$/m);

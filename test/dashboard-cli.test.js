@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTeamState, saveTeam, teamRoot } from '../src/state.js';
-import { main } from '../src/index.js';
+import { createTeamState, saveTeam, teamRoot } from '../skills/agent-team/scripts/state.js';
+import { main } from '../skills/agent-team/scripts/index.js';
 
 async function makeTeam(workspace, phase = 'staged') {
   const state = createTeamState('Check dashboard opt-in', {

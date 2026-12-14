@@ -1,0 +1,5 @@
+interface:
+  display_name: "Codex Agent Team"
+  short_description: "规划团队分工、协调 Codex 成员并通过可选的实时看板跟踪结果"
+  brand_color: "#2563EB"
+  default_prompt: "用 $agent-team 规划这项任务，先让我审阅分工和依赖，执行前单独询问我是否打开实时看板。"
