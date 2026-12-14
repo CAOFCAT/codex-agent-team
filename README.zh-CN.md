@@ -1,172 +1,182 @@
 # Codex Agent Team
 
-[English](README.md)
+**简体中文** · [English](README.md) · [安装](#安装) · [计费调研示例](#实战对比三家-api-的-token-费用) · [命令参考](#命令参考) · [更新日志](CHANGELOG.md)
 
-让 Codex CLI 像一个小型工程团队一样协作。
+[![CI](https://github.com/CAOFCAT/codex-agent-team/actions/workflows/ci.yml/badge.svg)](https://github.com/CAOFCAT/codex-agent-team/actions/workflows/ci.yml)
+![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)
+[![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Codex Agent Team 会把复杂目标整理成可审阅的计划，将任务分配给独立的 Codex 成员，跟踪任务依赖和执行结果，并由 Captain 审查最终产出。它适合代码开发、资料调研、测试验证、文档整理和其他多步骤工作。
+**把一个复杂任务交给多位 Codex 成员，让每一步都有负责人、验收标准和可查的结果。**
 
-## 功能
-
-- 先生成待审阅的计划，明确成员、任务、依赖和验收标准。
-- 由 Captain 批准后才启动成员。
-- 调度独立 Codex CLI 成员，并按任务依赖推进。
-- 将团队状态和运行日志保存在目标工作区的 `.codex-team/`。
-- 支持恢复中断的团队，不会重跑已完成任务。
-- 提供可选的本地实时仪表盘，展示成员、进度、任务依赖和成员报告。
-- 遵循当前 Codex 配置中的模型、审批、工具访问和沙箱策略。
-
-## 工作流程
+在 Codex 中输入 `$agent-team` 和你的目标。当前会话担任队长，先列出成员、模型、任务依赖和检查方法。你可以改分工，批准后再决定本次是否打开实时看板。
 
 ```text
-Captain 创建计划
-          |
-          v
-用户审阅成员、任务和依赖关系
-          |
-          v
-用户批准计划
-          |
-          v
-独立 Codex 成员执行分配的任务
-          |
-          v
-Team Runtime 记录结果并解锁后续任务
-          |
-          v
-Captain 审阅最终报告
+$agent-team 为 CSV 导出功能组建三人团队，全部使用当前模型。
+一人实现导出，一人独立编写测试，第三人等两项完成后检查中文、逗号和换行。
+先给我看每个人负责的文件和验收条件。
 ```
 
-运行时会把任务状态保存在 `.codex-team/`，其中包括尝试记录、成员报告、进程输出和事件。任务失败或中断后，可以从未完成的位置继续，不会重新执行已经完成的任务。
+## 为什么使用 Agent Team
 
-## 主要特点
+| 工作中常见的问题 | Agent Team 的做法 | 你能检查什么 |
+| --- | --- | --- |
+| 多人同时改一个模块，容易互相覆盖 | 先划分任务与文件范围，确认后派工 | 谁负责代码，谁负责测试，谁只读审查 |
+| 有些任务能并行，有些必须等结果 | 根据依赖判断哪些任务已就绪，再把前置报告摘要交给下一位成员 | 哪些工作可以先做，哪一步还缺资料 |
+| 成员说“已完成”，但缺少验证依据 | 对审查任务要求明确结论和逐条验收依据 | 测试命令、变更文件、未通过的原因 |
+| 某一步失败，担心整队重来 | 保留已完成任务，只重试未完成部分，每次尝试都有独立编号 | 哪一步重试了，旧结果是否还有效 |
+| 回到项目时，忘了上次进度 | 本地保存计划、报告和消息，可随时查看状态或归档 | 上次的分工、结论和遗留问题 |
 
-- **任务归属清晰**。每个任务都有明确成员、验收标准和验证要求。
-- **依赖调度**。前置任务完成后，后续任务才会启动。
-- **支持恢复**。失败或中断的任务可以创建新的尝试继续执行。
-- **遵循审批策略**。成员使用当前 Codex 配置和 `workspace-write` 沙箱。
-- **可选实时面板**。每次执行可以单独选择是否打开本地浏览器面板。
-- **无需运行时依赖**。CLI 使用 Node.js 内置模块和内置测试运行器。
+**怎样选用？** 查一个数字、改一处文案或做一次简单计算，通常直接问 Codex 就够了。如果任务可以拆成几份独立交付物，或需要另一位成员把关，组队更有价值。成员会分别读取材料、生成报告，协调也会消耗 Token。实际耗时和费用取决于任务划分、并发额度与返工次数。
 
-## 环境要求
+## 实战对比三家 API 的 Token 费用
 
-- 已安装并完成登录的 Codex CLI。
-- Node.js 22 或更新版本。
-- Windows、macOS 或 Linux。
+一次实际调研中，三位成员分别核对 DeepSeek、豆包和 Kimi 的官方价格，队长汇总。随后单独复算，**12 组费用全部一致**。团队留下了三份可分别追溯的报告，便于回查时段、阶梯和缓存规则。复算沿用了已知网址和用量假设，因此这次结果只能说明计算一致，无法据此判断组队能节省多少时间或 Token。
 
-## 从 GitHub 安装
+仓库提供了一个 [增加独立审查的四人计划](examples/token-pricing.json)。三位成员可并行收集证据，第四位收到三份摘要后，重新打开来源并复算。
 
-先克隆仓库并把本地 CLI 链接到 PATH：
+```mermaid
+flowchart LR
+    P["批准计划并选择是否开看板"] --> D["DeepSeek<br/>核对峰谷时段"]
+    P --> B["豆包<br/>核对单次输入分档"]
+    P --> K["Kimi<br/>核对缓存读写"]
+    D --> R["独立审查<br/>逐项复算"]
+    B --> R
+    K --> R
+    R --> F["队长交付对比表和来源"]
+```
+
+示例按 100 次调用计算，每次输入 10,000 个未命中缓存的 Token，计费输出 2,000 个 Token。合计输入 100 万、输出 20 万。若每百万输入和输出分别为 2 元和 8 元，基础费用就是 `2 + 0.2 × 8 = 3.60 元`。这里用的是演示单价。选择价格档位时，要看**单次**输入长度。
+
+> 假设豆包的价目表暂时打不开，审查任务就会等待。等来源可访问后，恢复团队即可重试未完成的任务。已完成的另外两份报告会保留。
+
+## 安装
+
+需要 Node.js 22 或更高版本。支持 Windows、macOS 和 Linux，无需额外安装 npm 运行时依赖。
+
+### 独立 Skill
+
+在 PowerShell 中首次安装可运行以下命令。
 
 ```powershell
 git clone https://github.com/CAOFCAT/codex-agent-team.git
 cd codex-agent-team
-npm link
-agent-team doctor
+$skillRoot = Join-Path $HOME ".agents/skills"
+New-Item -ItemType Directory -Path $skillRoot -Force | Out-Null
+Copy-Item -LiteralPath "skills/agent-team" -Destination $skillRoot -Recurse
 ```
 
-然后在 Codex 的 Plugins 面板中，将仓库内的 `.agents/plugins/marketplace.json` 添加为本地 Marketplace，并安装 **Codex Agent Team**。重启 Codex 会话后即可使用 `$agent-team`。插件提供工作流技能，本地 `agent-team` 命令运行实际团队调度器。
+macOS 和 Linux 用户可用以下命令。
 
-## 快速开始
-
-在 Codex 中调用技能并描述目标：
-
-```text
-$agent-team 给登录流程添加密码重置功能，并安排独立成员审查安全敏感路径。
+```sh
+git clone https://github.com/CAOFCAT/codex-agent-team.git
+cd codex-agent-team
+mkdir -p ~/.agents/skills
+cp -R skills/agent-team ~/.agents/skills/
 ```
 
-Captain 会先生成待确认计划。计划批准后，每次执行前都会单独询问是否打开实时仪表盘；这个选择只适用于本次执行，中断后恢复时会重新询问。
+打开新的 Codex 会话，输入 `$agent-team` 和任务描述。更新时，先保留自己的修改，再用新版替换已安装的整个 `agent-team` 文件夹。
+
+### 插件与终端命令
+
+也可以在 Codex 的 Plugins 面板中将仓库内的 `.agents/plugins/marketplace.json` 添加为本地 Marketplace，安装 **Codex Agent Team** 后重启会话。插件和独立 Skill 任选一种即可。
+
+如果想直接在终端使用 `agent-team` 命令，在克隆的仓库根目录执行 `npm link`，再用 `agent-team --version` 检查版本。使用 CLI 成员前可运行 `agent-team doctor` 检查环境。
+
+## 第一次试用
+
+### 只预览计划
+
+在仓库根目录运行以下命令。它会在本地创建草稿，无需 API Key，不会启动成员，也不会调用模型。
+
+**Windows PowerShell**
 
 ```powershell
-# 不打开仪表盘
-agent-team approve <team-id>
-
-# 本次执行打开仪表盘
-agent-team approve <team-id> --dashboard
-
-# 查看状态或恢复中断的团队
-agent-team status <team-id>
-agent-team resume <team-id>
-agent-team resume <team-id> --dashboard
+$draft = node ./src/cli.js create --backend native --goal "比较三家文本 API 费用" --plan examples/token-pricing.json --json | ConvertFrom-Json
+$teamId = $draft.team.id
+node ./src/cli.js status $teamId --json
 ```
 
-仪表盘只监听 `127.0.0.1`，只读当前团队的本地状态，每秒刷新一次；不会接受网页写入，也不加载外部脚本、字体或图片。如果系统无法自动打开浏览器，团队执行仍会继续；之后用 `agent-team status <team-id>` 查看运行状态。
+**macOS 和 Linux**
 
-## 自定义计划示例
-
-当默认的 researcher、implementer、reviewer 角色不适合任务时，可以使用自定义 JSON 计划：
-
-```json
-{
-  "members": [
-    { "name": "researcher", "role": "收集官方技术资料" },
-    { "name": "reviewer", "role": "检查结果并报告阻塞项" }
-  ],
-  "tasks": [
-    {
-      "id": "research",
-      "subject": "收集官方资料",
-      "description": "查找并核对相关文档。",
-      "assignee": "researcher",
-      "dependencies": [],
-      "acceptance": ["返回来源和核实后的事实。"],
-      "verify": ["检查每个来源地址。"]
-    },
-    {
-      "id": "review",
-      "subject": "审阅调研结果",
-      "description": "检查调研报告是否有遗漏。",
-      "assignee": "reviewer",
-      "dependencies": ["research"],
-      "acceptance": ["列出阻塞项并确认是否可以继续。"],
-      "verify": ["阅读已完成的调研报告。"]
-    }
-  ]
-}
+```sh
+node ./src/cli.js create --backend native --goal "比较三家文本 API 费用" --plan examples/token-pricing.json --json
 ```
+
+草稿状态为 `staged`。你会看到 4 位成员和 4 个任务，`audit` 依赖另外 3 项。批准前 `ready` 为空。
+
+### 在 Codex 中执行
+
+在同一项目中，将下面的 `TEAM_ID` 替换为上一步的团队编号。也可以直接用自然语言创建新计划。
+
+```text
+$agent-team 请检查已有团队 TEAM_ID 的计划，所有成员继承当前模型。
+先解释每位成员如何验证数据，等我批准后执行。最后用中文列出费用、来源和不确定项。
+```
+
+| 运行方式 | 成员从哪里来 | 适用场景 |
+| --- | --- | --- |
+| 原生模式 `native` | 队长通过当前 Codex 会话提供的子代理工具派工，成员继承当前模型 | 希望直接在对话中协作，无需为每位成员单独配置 API Key |
+| 命令行模式 `cli` | 运行时调度独立的 `codex exec` 进程，需已安装并登录 Codex CLI | 需要终端自动调度，或为不同成员指定已配置的 `model`、`profile` |
+
+单独在终端执行原生模式的 `approve` 只会更新团队状态，实际派工由 Codex 会话中的队长完成。直接使用终端创建团队时，默认使用 CLI 模式。
+
+### 更多可复制的用法
+
+**工程开发**适合先检查现状，再实现，最后由另一位成员验证。
+
+```text
+$agent-team 用工程模板修复批量导入时重复写入的问题。
+先找到可复现的输入，再修复并补回归测试。审查员要核实重复导入和空文件两种情况。
+```
+
+**调研与核对**适合让两位成员分别查找证据，第三位整理分歧。
+
+```text
+$agent-team 用调研模板比较两个数据库的迁移方案。
+一人查官方兼容性文档，一人独立核对停机和回滚限制，第三人汇总分歧并附来源。
+```
+
+## 看板与恢复
+
+- **看板每次单独选择。** Skill 在每次启动和恢复前都会询问。面板仅监听 `127.0.0.1`，每秒刷新，点击任务可查看验收条件、成员报告和验证命令。网页只读。
+- **先看状态，再决定如何继续。** 使用 `list` 找回编号，`status` 查看失败原因。原生成员需要先在宿主中停止，CLI 团队要等到 `halted` 再调整。两种模式都支持 `--max-workers 1` 串行执行，恢复时默认保留并发上限。
+- **复审有明确条件。** `kind: "review"` 任务只有在结果为 `pass` 且每条验收项都有依据时才能完成。若要求修改，可添加修复任务，再把它加入原审查的依赖。队长仍需核对证据。
+- **消息按需读取。** 可以发给具体成员、`captain` 或 `all`。本地信箱不会自动唤醒成员。团队归档后仍可按编号查看状态、信箱和看板。
 
 ## 命令参考
 
-```text
-agent-team create --goal "..." [--plan plan.json] [--workspace path] [--json]
-agent-team approve <team-id> [--dashboard] [--json]
-agent-team status [team-id] [--json]
-agent-team resume <team-id> [--dashboard] [--json]
-agent-team stop <team-id>
-agent-team archive <team-id>
-agent-team doctor [--json]
-```
+以下命令假设已运行 `npm link`。只安装 Skill 时，可把 `agent-team` 换成 `node "$HOME/.agents/skills/agent-team/scripts/cli.js"`。请在目标项目目录执行，或加上 `--workspace` 指定目录。
 
-`create` 只创建计划；任何成员进程启动前都必须运行 `approve`。成员使用 `--sandbox workspace-write`。运行时不会自动添加 `--full-auto` 或 `--dangerously-bypass-approvals-and-sandbox`。
+| 操作 | 命令 |
+| --- | --- |
+| 查看所有命令 | `agent-team --help` |
+| 创建内置计划 | `agent-team create --goal "目标" --template research` 或 `--template engineering` |
+| 修改草稿 | `agent-team revise TEAM_ID --plan plan.json` |
+| 开始或恢复 CLI 团队 | `agent-team approve TEAM_ID --dashboard` 或 `agent-team resume TEAM_ID` |
+| 查看进度 | `agent-team list --json`、`agent-team status TEAM_ID --json` |
+| 停止与转派 | `agent-team stop TEAM_ID`、`agent-team reassign TEAM_ID TASK_ID MEMBER` |
+| 打开独立看板 | `agent-team dashboard TEAM_ID` |
+| 归档已完成或已暂停的团队 | `agent-team archive TEAM_ID` |
 
-## 当前范围
+终端执行 CLI 团队时，`approve` 和 `resume` 会启动真实成员，可能产生费用。选择看板需显式传入 `--dashboard`。原生团队使用单独的 `dashboard` 命令。更多示例见 [完整工作流参考](skills/agent-team/references/workflow.md)，包括成员增减、追加任务、消息、领取任务和提交审查结果。
 
-当前版本面向本地 Codex CLI 工作流，包含运行时、`$agent-team` 技能、本地只读仪表盘、可恢复状态、诊断命令、测试和 GitHub Actions 测试流程。
+## 权限与本地数据
 
-远程成员、嵌套团队、自动提交、自动合并和部署流程暂不在当前版本范围内。
+成员共享工作区。计划中的文件分工需要成员遵守，不提供文件级隔离。原生模式遵循宿主的权限。CLI 成员使用 `--sandbox workspace-write`。团队记录保存在项目的 `.codex-team/` 中，模型请求仍由所选的 Codex 服务处理。
 
-## 后续计划
+创建团队时会补建缺失的 `.codex-team/.gitignore`。运行记录可能包含提示词、路径、消息与命令输出，请勿提交。当前版本不自动提交、合并或部署，不支持远程成员和嵌套团队。
 
-- 为常见调研和开发流程提供团队模板。
-- 增加更细致的重试和取消控制。
-- 当服务商提供用量数据时，显示任务级成本和 Token 统计。
-- 为仪表盘增加事件历史和成员输出视图。
+## 开发与贡献
 
-## 开发和验证
-
-```powershell
+```sh
 npm test
-node .\src\cli.js doctor --json
+node ./src/cli.js doctor --json
 ```
 
-项目仅使用 Node.js 内置测试运行器，没有运行时 npm 依赖。真实 Codex 集成测试默认跳过；只有对可信 Git 仓库明确设置 `RUN_CODEX_INTEGRATION_TESTS=1` 和 `CODEX_AGENT_TEAM_TEST_REPO` 后才会运行。
+离线测试覆盖任务依赖、报告交接、独立审查、暂停恢复、看板选择及独立安装。真实 Codex 调用测试默认跳过，仅在设置 `RUN_CODEX_INTEGRATION_TESTS=1` 和指向可信 Git 仓库的 `CODEX_AGENT_TEAM_TEST_REPO` 后运行。
 
-## 本地数据与权限
+后续计划包括更细的重试与取消控制、看板事件历史，以及在服务商提供用量时展示任务级 Token 和成本。
 
-团队状态和运行日志可能包含提示词、文件路径、进程输出和任务摘要。不要提交 `.codex-team/`。插件不会自动修改目标项目的 `.gitignore`。批准计划前请先审阅成员任务。
+[参与贡献](CONTRIBUTING.md) · [提交问题](https://github.com/CAOFCAT/codex-agent-team/issues) · [MIT 许可证](LICENSE)
 
-当前版本面向 Codex CLI，不包含远程成员、嵌套团队、自动提交、合并或部署。工具访问、模型选择、网络访问、审批和沙箱都遵循当前 Codex 配置。
-
-## 参与贡献
-
-请查看 [CONTRIBUTING.md](CONTRIBUTING.md)。欢迎提交问题和 Pull Request。
+团队协作流程参考了 [NanmiCoder 的 dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams)。

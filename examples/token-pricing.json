@@ -1,0 +1,63 @@
+{
+  "members": [
+    { "name": "deepseek", "role": "Check DeepSeek's official API pricing and peak periods." },
+    { "name": "doubao", "role": "Check Doubao's standard online text pricing on Volcengine." },
+    { "name": "kimi", "role": "Check Kimi's domestic API pricing and cache rules." },
+    { "name": "reviewer", "role": "Independently verify the three reports and reconcile the totals." }
+  ],
+  "tasks": [
+    {
+      "id": "deepseek-rates",
+      "subject": "DeepSeek",
+      "assignee": "deepseek",
+      "dependencies": [],
+      "description": "Read public material only. Start at https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ and check the current text models. Do not sign in, call a paid API or edit project files.",
+      "acceptance": [
+        "In the summary, give the model IDs, source URLs, date checked, prices in CNY per million uncached input, cached input and output tokens, and applicable time windows.",
+        "Calculate 100 calls of 10,000 uncached input and 2,000 billable output tokens each, with no tools or discounts. Separate peak and off-peak totals if applicable."
+      ],
+      "verify": ["Check the effective date, time zone, and model aliases. Report a blocker if published prices cannot be verified."]
+    },
+    {
+      "id": "doubao-rates",
+      "subject": "Doubao",
+      "assignee": "doubao",
+      "dependencies": [],
+      "description": "Read public material only. Start at https://www.volcengine.com/docs/82379/1544106 and check Doubao text models under standard online inference. Do not sign in, call a paid API or edit project files.",
+      "acceptance": [
+        "In the summary, give the model IDs, source URLs, date checked, prices in CNY per million uncached input, cached input and output tokens, and applicable length tiers.",
+        "Calculate 100 calls of 10,000 uncached input and 2,000 billable output tokens each, with no tools, explicit storage or discounts."
+      ],
+      "verify": ["Select the tier using one request's input length. Check text and audio columns separately. Report a blocker if published prices cannot be verified."]
+    },
+    {
+      "id": "kimi-rates",
+      "subject": "Kimi",
+      "assignee": "kimi",
+      "dependencies": [],
+      "description": "Read public material only. Start at https://platform.kimi.com/docs/pricing/chat and check current domestic text models. Do not sign in, call a paid API or edit project files.",
+      "acceptance": [
+        "In the summary, give the model IDs, source URLs, date checked, prices in CNY per million uncached input, cached input and output tokens, and default cache write rules.",
+        "Calculate 100 calls of 10,000 uncached input and 2,000 billable output tokens each, with default caching, no tools and no discounts."
+      ],
+      "verify": ["Check cache write and read categories for double counting. Exclude subscriptions and batch pricing. Report a blocker if published prices cannot be verified."]
+    },
+    {
+      "id": "audit",
+      "kind": "review",
+      "subject": "Verify sources and recalculate the comparison",
+      "assignee": "reviewer",
+      "dependencies": ["deepseek-rates", "doubao-rates", "kimi-rates"],
+      "description": "Read the three summaries, reopen the cited public price pages, and independently compute each total. Return one comparison with links, assumptions and unresolved differences. Request changes if any material figure lacks evidence or conflicts with its source. Do not sign in, call a paid API or edit project files.",
+      "acceptance": [
+        "Every model has a dated official source and comparable CNY rates for domestic online text inference.",
+        "Each total covers one million uncached input and 200,000 billable output tokens, with any additional charges or time windows identified separately.",
+        "The comparison distinguishes missing information from a zero price and explains any discrepancies."
+      ],
+      "verify": [
+        "Match each model ID, pricing tier and cache policy to its official page.",
+        "Recompute each base total as the uncached input rate plus 0.2 times the output rate. Include a worked calculation and report the actual evidence for each criterion."
+      ]
+    }
+  ]
+}

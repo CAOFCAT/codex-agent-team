@@ -1,174 +1,186 @@
 # Codex Agent Team
 
-[简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md) · [Install](#install) · [Pricing example](#example-comparing-api-prices) · [Commands](#command-reference) · [Changelog](CHANGELOG.md)
 
-Make Codex CLI work like a small engineering team.
-
-Codex Agent Team turns a complex goal into a reviewable plan, assigns owned tasks to independent Codex members, tracks dependencies and results, and lets the Captain verify the final outcome. It is useful for implementation, research, testing, documentation, and other multi-step work.
-
+[![CI](https://github.com/CAOFCAT/codex-agent-team/actions/workflows/ci.yml/badge.svg)](https://github.com/CAOFCAT/codex-agent-team/actions/workflows/ci.yml)
 ![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+[![MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## What it does
+**Give each part of a Codex project an owner, a way to check the work, and a result you can revisit.**
 
-- Creates a reviewable staged plan before any member starts.
-- Runs independent Codex CLI members with explicit task ownership and dependency scheduling.
-- Stores team state and run logs locally under the target workspace's `.codex-team/` directory.
-- Resumes interrupted work without rerunning completed tasks.
-- Offers an optional local dashboard for progress, members, task dependencies, details, and reports.
-- Uses the active Codex profile and its normal approval and sandbox behavior.
-
-## Workflow
+Start with `$agent-team` and a goal. Your current Codex session acts as Captain. It shows the team, models, dependencies and checks before anyone starts. Revise the assignments, approve the plan, then choose whether to open the live dashboard.
 
 ```text
-Captain creates a plan
-          |
-          v
-User reviews members, tasks, and dependencies
-          |
-          v
-User approves the plan
-          |
-          v
-Independent Codex members run their assigned tasks
-          |
-          v
-Team Runtime records results and unlocks dependent tasks
-          |
-          v
-Captain reviews the final reports
+$agent-team Use the current model for three teammates working on CSV export.
+Have one implement the export and one independently write tests.
+Once both finish, have a reviewer check Chinese text, commas and line breaks.
+Show me the files each person owns and how we'll verify the change.
 ```
 
-The runtime keeps task state in `.codex-team/`, including attempts, member reports, process output, and events. A failed or interrupted task can be resumed without rerunning completed tasks.
+## Why use Agent Team?
 
-## Highlights
+| When you need to… | How the team works | What you can inspect |
+| --- | --- | --- |
+| Keep concurrent edits separate | Agree on owners and file boundaries before dispatch | Who writes code, who writes tests and who only reviews |
+| Work in parallel without skipping prerequisites | Ready tasks can start independently. Downstream workers receive prerequisite summaries | Which tasks can start and what each is waiting for |
+| Check a claim of completion | Review tasks require a verdict and evidence for every acceptance criterion | Commands run, files changed and reasons for requesting changes |
+| Recover from a failed step | Resume unfinished work. Each retry gets a fresh attempt ID so stale reports cannot overwrite it | What was retried and which results were preserved |
+| Pick up a project later | Keep plans, reports and messages in the workspace | A team's history, including archived results |
 
-- **Explicit ownership**. Each task has one member, acceptance criteria, and verification expectations.
-- **Dependency scheduling**. A task starts only after its prerequisites complete.
-- **Recoverable execution**. Interrupted and failed tasks can be resumed with a new attempt.
-- **Approval-aware execution**. Members use the active Codex profile and workspace-write sandbox.
-- **Optional live dashboard**. Opt in per execution to view progress, members, dependencies, task details, and reports in a local browser panel.
-- **No runtime dependencies**. The CLI uses Node.js built-in modules and the built-in test runner.
+**When is it worth it?** A single Codex session is usually enough for a quick lookup, a copy edit or a small calculation. A team helps when you have separate deliverables, a handoff that needs evidence, or a change that deserves a second reviewer. Each worker reads context and produces a report. Coordination consumes tokens, and elapsed time depends on dependencies, available concurrency and rework.
 
-## Requirements
+## Example comparing API prices
 
-- Codex CLI installed and authenticated.
-- Node.js 22 or newer.
-- Windows, macOS, or Linux.
+In a three-member run, each researcher checked one provider's official rates for DeepSeek, Doubao or Kimi. The Captain combined the findings. A later single-session check reproduced **all 12 cost estimates**. The three reports made it easy to trace time windows, length tiers and cache rules back to their sources. The follow-up reused the URLs and assumptions, so the comparison establishes agreement on the arithmetic. It cannot establish speed or token savings.
 
-## Install from GitHub
+The [four-member example plan](examples/token-pricing.json) adds an independent reviewer. The reviewer receives all three summaries, reopens the sources and recalculates the costs.
 
-Clone this repository, then link the local CLI:
+```mermaid
+flowchart LR
+    P["Approve plan and choose dashboard"] --> D["DeepSeek<br/>Peak hours"]
+    P --> B["Doubao<br/>Input length tiers"]
+    P --> K["Kimi<br/>Cache reads and writes"]
+    D --> R["Independent review<br/>Recalculate totals"]
+    B --> R
+    K --> R
+    R --> F["Captain delivers comparison and sources"]
+```
+
+Each of 100 requests uses 10,000 uncached input tokens and 2,000 billable output tokens. That totals one million input and 200,000 output tokens. At illustrative rates of ¥2 per million input and ¥8 per million output, the base cost is `2 + 0.2 × 8 = ¥3.60`. Choose the input length tier using **one request**.
+
+> If the Doubao price page is unavailable, the review waits. Resume after the source becomes available and the team can retry the unfinished task while keeping the other two reports.
+
+## Install
+
+Use Node.js 22 or newer on Windows, macOS or Linux. The runtime uses only built-in Node.js modules.
+
+### Standalone skill
+
+For a first installation on Windows, run these commands in PowerShell.
 
 ```powershell
 git clone https://github.com/CAOFCAT/codex-agent-team.git
 cd codex-agent-team
-npm link
-agent-team doctor
+$skillRoot = Join-Path $HOME ".agents/skills"
+New-Item -ItemType Directory -Path $skillRoot -Force | Out-Null
+Copy-Item -LiteralPath "skills/agent-team" -Destination $skillRoot -Recurse
 ```
 
-In Codex's Plugins panel, add the cloned repository's `.agents/plugins/marketplace.json` as a local marketplace and install **Codex Agent Team**. Restart the Codex session so its skill is available. The skill provides the `$agent-team` entry point; the linked CLI runs the local team runtime.
+On macOS or Linux, use the following commands.
 
-## Quick start
-
-In Codex, invoke the skill and describe the goal:
-
-```text
-$agent-team Add password reset to the login flow. Have a separate reviewer check the security-sensitive paths.
+```sh
+git clone https://github.com/CAOFCAT/codex-agent-team.git
+cd codex-agent-team
+mkdir -p ~/.agents/skills
+cp -R skills/agent-team ~/.agents/skills/
 ```
 
-The Captain creates a staged plan and shows its members, tasks, dependencies, and verification criteria. Review and approve that plan before any member runs. Immediately before each execution, the skill asks whether to open the dashboard for that run; the answer is not reused on a later resume.
+Start a new Codex session and enter `$agent-team` followed by your goal. To update, save any local customizations and replace the complete installed `agent-team` directory.
+
+### Plugin and terminal command
+
+For plugin installation, add the cloned repository's `.agents/plugins/marketplace.json` as a local marketplace in the Codex Plugins panel. Install **Codex Agent Team** and restart the session. Choose either the plugin or the standalone skill.
+
+For the short `agent-team` terminal command, run `npm link` from the repository root. Check the version with `agent-team --version`. Before using CLI workers, run `agent-team doctor` to check your environment.
+
+## First run
+
+### Preview without model calls
+
+Run one of the following examples from the cloned repository. Each creates a local draft without starting workers or requiring an API key.
+
+**Windows PowerShell**
 
 ```powershell
-# Run without the dashboard
-agent-team approve <team-id>
-
-# Opt into the local dashboard for this execution
-agent-team approve <team-id> --dashboard
-
-# Inspect status or resume an interrupted run
-agent-team status <team-id>
-agent-team resume <team-id>
-agent-team resume <team-id> --dashboard
+$draft = node ./src/cli.js create --backend native --goal "Compare text API costs" --plan examples/token-pricing.json --json | ConvertFrom-Json
+$teamId = $draft.team.id
+node ./src/cli.js status $teamId --json
 ```
 
-The dashboard binds to `127.0.0.1`, reads only the selected team's local state, and refreshes once per second. It does not accept browser writes or load external scripts, fonts, or images. If the browser cannot be launched, the Team CLI continues and reports the browser error; monitor the run with `agent-team status <team-id>`.
+**macOS and Linux**
 
-## Example plan
-
-Use a custom plan when the default researcher, implementer, and reviewer roles do not match the work:
-
-```json
-{
-  "members": [
-    { "name": "researcher", "role": "Gather official technical references" },
-    { "name": "reviewer", "role": "Check the result and report blockers" }
-  ],
-  "tasks": [
-    {
-      "id": "research",
-      "subject": "Gather official references",
-      "description": "Find and verify the relevant documentation.",
-      "assignee": "researcher",
-      "dependencies": [],
-      "acceptance": ["Return sources and verified facts."],
-      "verify": ["Check every source URL."]
-    },
-    {
-      "id": "review",
-      "subject": "Review the research",
-      "description": "Check the research report for gaps.",
-      "assignee": "reviewer",
-      "dependencies": ["research"],
-      "acceptance": ["List blockers and confirm readiness."],
-      "verify": ["Read the completed report."]
-    }
-  ]
-}
+```sh
+node ./src/cli.js create --backend native --goal "Compare text API costs" --plan examples/token-pricing.json --json
 ```
 
-## CLI reference
+Expect `staged`, four members and four tasks. The `audit` task depends on all three researchers. The `ready` list stays empty until approval.
+
+### Run from Codex
+
+In the same project, replace `TEAM_ID` with the ID from the preview. You can also describe a new plan in your own words.
 
 ```text
-agent-team create --goal "..." [--plan plan.json] [--workspace path] [--json]
-agent-team approve <team-id> [--dashboard] [--json]
-agent-team status [team-id] [--json]
-agent-team resume <team-id> [--dashboard] [--json]
-agent-team stop <team-id>
-agent-team archive <team-id>
-agent-team doctor [--json]
+$agent-team Inspect the existing team TEAM_ID. Use the current model for every member.
+Show how each member will check their figures and wait for my approval.
+Return one comparison with costs, sources and any unresolved assumptions.
 ```
 
-`create` only writes a staged plan. `approve` is required before any member process starts. Members use `--sandbox workspace-write`; the runtime never adds `--full-auto` or `--dangerously-bypass-approvals-and-sandbox`.
+| Mode | Who starts each worker? | When to use it |
+| --- | --- | --- |
+| Native (`native`) | The Captain uses the current session's subagent tools. Members inherit its model. | Coordinate in Codex without configuring a separate API key per member |
+| Terminal (`cli`) | The runtime starts individual `codex exec` processes. Install and authenticate Codex CLI first. | Schedule work from a terminal or specify a configured `model` or `profile` per member |
 
-## Current scope
+For native teams, running `approve` in a terminal only updates the team state. The Captain in Codex dispatches the actual workers. The terminal defaults to CLI mode when creating a team.
 
-The current release targets local Codex CLI workflows. It includes the runtime, the `$agent-team` skill, a local read-only dashboard, resumable state, diagnostics, tests, and a GitHub Actions test workflow.
+### Two more prompts
 
-Remote workers, nested teams, automatic commits, automatic merges, and deployment workflows are outside the current release.
+**Engineering** works well for a change that needs reproduction, implementation and independent verification.
 
-## Roadmap
+```text
+$agent-team Use the engineering template to fix duplicate rows on repeated imports.
+Find a reproducible input, implement the fix and add a regression test.
+Ask the reviewer to verify both repeated imports and empty files.
+```
 
-- Team templates for common research and implementation workflows.
-- More detailed retry and cancellation controls.
-- Per-task cost and token reporting when the active provider exposes usage data.
-- More dashboard views for event history and member output.
+**Research** lets two members investigate independently before a third reconciles their findings.
 
-## Development
+```text
+$agent-team Use the research template to compare two database migration options.
+Have one member read official compatibility docs and another independently check downtime
+and rollback limits. Have the analyst cite the sources and explain any disagreements.
+```
 
-```powershell
+## Dashboard and recovery
+
+- **Choose the dashboard for each run.** The skill asks before every start and resume. The read-only page listens on `127.0.0.1` and refreshes once per second. Select a task to see its acceptance criteria, report and verification commands.
+- **Inspect before retrying.** Find a team with `list` and inspect failures with `status`. Stop active native workers in the host first. For CLI teams, wait for `halted` before editing. Both modes accept `--max-workers 1` to run serially and preserve the limit on resume.
+- **Require review evidence.** A `kind: "review"` task needs a `pass` verdict and evidence for each criterion. When changes are requested, add a repair task and make it a prerequisite of the next review. The Captain still checks the evidence.
+- **Read messages on demand.** Address a teammate, `captain` or `all`. Stored notes do not wake idle workers. Archived teams retain their status, inboxes and dashboard by ID.
+
+## Command reference
+
+These examples assume `npm link`. With the standalone skill, replace `agent-team` with `node "$HOME/.agents/skills/agent-team/scripts/cli.js"`. Run in the target project or specify `--workspace`.
+
+| Action | Command |
+| --- | --- |
+| Show all commands | `agent-team --help` |
+| Stage a built-in plan | `agent-team create --goal "Goal" --template research` or `--template engineering` |
+| Replace a draft | `agent-team revise TEAM_ID --plan plan.json` |
+| Start or resume a CLI team | `agent-team approve TEAM_ID --dashboard` or `agent-team resume TEAM_ID` |
+| Check progress | `agent-team list --json` and `agent-team status TEAM_ID --json` |
+| Stop and reassign | `agent-team stop TEAM_ID` and `agent-team reassign TEAM_ID TASK_ID MEMBER` |
+| Open a separate dashboard | `agent-team dashboard TEAM_ID` |
+| Archive a completed or halted team | `agent-team archive TEAM_ID` |
+
+With CLI teams, `approve` and `resume` start real workers and may incur charges. In a terminal, opt into the panel with `--dashboard` each time. Native teams use a separate `dashboard` command. The [workflow reference](skills/agent-team/references/workflow.md) covers membership changes, new tasks, messages, claims and review reports.
+
+## Permissions and local data
+
+Members share a workspace. File ownership is a coordination agreement, without file-level isolation. The host controls native permissions. CLI workers use `--sandbox workspace-write`. Team state stays in the project's `.codex-team/` directory. The configured Codex service still processes model requests.
+
+Team creation writes a missing `.codex-team/.gitignore`. Keep prompts, paths, messages and command output out of shared commits. The current version does not automate commits, merges or deployments. Remote workers and nested teams are outside its scope.
+
+## Development and contributions
+
+```sh
 npm test
-node .\src\cli.js doctor --json
+node ./src/cli.js doctor --json
 ```
 
-The test suite uses only Node's built-in test runner and has no runtime package dependencies. A live Codex smoke test is opt-in with `RUN_CODEX_INTEGRATION_TESTS=1` and `CODEX_AGENT_TEAM_TEST_REPO` pointing to a trusted Git repository.
+Offline tests cover dependencies, handoffs, independent review, recovery, dashboard opt-in and standalone installation. The live Codex test runs only when `RUN_CODEX_INTEGRATION_TESTS=1` and `CODEX_AGENT_TEAM_TEST_REPO` points to a trusted Git repository.
 
-## Local data and permissions
+Planned work includes finer retry and cancellation controls, dashboard event history, and per-task cost and token reporting when the provider exposes usage.
 
-Team state and run logs may contain prompts, file paths, process output, and task summaries. Keep `.codex-team/` out of shared commits. The plugin does not change the target project's `.gitignore` automatically. Review what a task will do before approving its plan.
+[Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/CAOFCAT/codex-agent-team/issues) · [MIT license](LICENSE)
 
-The runtime targets Codex CLI. It does not add remote workers, nested teams, automatic commits, merges, or deployments. Tool access, model selection, network access, approvals, and sandboxing follow the active Codex profile.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Issues and pull requests are welcome.
+The team workflow draws inspiration from [NanmiCoder's dsh-agent-teams](https://github.com/NanmiCoder/dsh-agent-teams).

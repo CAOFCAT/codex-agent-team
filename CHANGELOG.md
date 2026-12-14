@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- English and Chinese walkthroughs with a runnable pricing comparison plan and an independent reviewer.
 - Standalone Agent Team skill with bundled runtime and native Codex subagent coordination.
 - Draft revision, member changes, dynamic tasks, reassignment, engineering and research templates, and archive browsing.
 - Independent reviews with verdicts, per-criterion evidence and a repair workflow.

@@ -4,6 +4,7 @@
   "private": true,
   "description": "A standalone Codex skill and plugin for native and CLI agent teams.",
   "files": [
+    "examples/token-pricing.json",
     "skills/agent-team/",
     "src/cli.js",
     ".codex-plugin/plugin.json",
